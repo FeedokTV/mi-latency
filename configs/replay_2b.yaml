@@ -1,0 +1,67 @@
+# Pseudo-online replay of the BCI IV 2b test sessions, fast mode only; otherwise as configs/replay_2a.yaml.
+# uv run python -m mi_latency.scripts.run_replay --config configs/replay_2b.yaml --seed 0 --fast
+
+models:
+  latency_config: configs/latency_2b.yaml
+  seed: 0
+
+replay:
+  step_ms: 100                  # 25 samples at 250 Hz
+  chunk_samples: 1
+  channel_format: double64
+  eeg_stream: {name: mi-latency-eeg, type: EEG, source_id: mi-latency-replay-eeg}
+  command_stream: {name: mi-latency-command, type: Markers, source_id: mi-latency-replay-command}
+  commands:
+    left_hand: arm_left
+    right_hand: arm_right
+
+fast_mode:
+  sessions: ["3test", "4test"]
+  runs: all
+  equivalence:
+    atol: 1.0e-12
+    rtol: 0.0
+  output: results/dataset_2b/fast_equivalence_seed{seed}.csv
+  decisions_output: results/dataset_2b/fast_decisions_seed{seed}.csv.gz
+  accuracy_output: results/dataset_2b/pseudo_online_accuracy_seed{seed}.csv
+
+scoring:
+  time_bin_s: 0.1
+  competition_kappa: true       # maximum kappa over the time course, labelled optimistic
+
+realtime:                       # fast mode reads buffer_s only
+  runs: [0]
+  nights: {}
+  rows_from_night: {}
+  consumer: {n_threads: 1, pinned_cpu: 2}
+  producer_cpu: 6
+  require_ac_power: true
+  pull_timeout_s: 1.0
+  buffer_s: 4.0                 # >= the longest window
+  output: results/dataset_2b/stages_seed{seed}_night{night}.csv
+  raw_output: results/dataset_2b/stages_raw_seed{seed}_night{night}.csv.gz
+  record_processor_performance: true
+  outlet:
+    lead_s: 2.0
+    spin_margin_ms: 1.0
+    handshake_timeout_s: 30
+    index_channel: true
+    max_buffered_s: 360
+  inlet_max_buflen_s: 360
+  resolve_timeout_s: 60
+  command_timeout_s: 90
+  end_command: end
+  poll_interval_s: 0.5
+  join_margin_s: 120
+  pacing_percentiles: [50, 99]
+  tmp_dir: results/replay_2a/tmp
+
+stages: [t_nominal, t_pushed, t_pulled, t_filtered, t_window, t_decide_start, t_decide_end, t_command_pushed,
+         t_command_received]
+stage_delays:
+  transport: [t_pushed, t_pulled]
+  filter: [t_pulled, t_filtered]
+  window_copy: [t_filtered, t_window]
+  inference: [t_decide_start, t_decide_end]
+  command_transport: [t_command_pushed, t_command_received]
+  total: [t_nominal, t_command_received]

@@ -1,0 +1,76 @@
+# Latency benchmark on BCI IV 2b with the 2a protocol and call counts; only the paths differ.
+# uv run python -m mi_latency.scripts.run_latency --config configs/latency_2b.yaml --seed 0 [--fit | --launch N]
+
+models:
+  classical_config: configs/classical_2b.yaml
+  deep_config: configs/deep_2b.yaml
+  decoders: [csp_lda, tangent_space, eegnet, shallow]
+  output_dir: models/latency_2b
+  reference_predictions:        # refitted test-session predictions must equal these rows exactly
+    classical: results/dataset_2b/predictions.csv
+    deep: results/dataset_2b/predictions_deep_seed{seed}.csv
+
+timing:                         # = configs/latency_2a.yaml
+  warmup_calls: 400
+  timed_calls: 8000
+  percentiles: [50, 95, 99]
+  paths: [decide, wrapper]
+  primary_path: decide
+  thread_settings:
+    single:
+      n_threads: 1
+      pinned_cpu: 2
+    multi:
+      n_threads: 8
+      pinned_cpu: null
+  primary_thread_setting: single
+  require_ac_power: true
+
+pilot:                          # not run on 2b; the launch stage reads warmup_check_calls
+  sessions: ["2train"]
+  subjects: [1]
+  decoders: [csp_lda, eegnet]
+  windows_s: [0.5, 3.0]
+  timed_runs: 1
+  repeats: 3
+  warmup_check_calls: 100
+  warmup_tolerance: 0.05
+  warmup_check_gates: false
+  p99_repeat_tolerance: 0.10
+  max_main_run_hours: 4.0
+  output: results/dataset_2b/pilot/latency_w{warmup}_t{timed}_repeat{repeat}.csv
+  raw_output: results/dataset_2b/pilot/latency_raw_w{warmup}_t{timed}_repeat{repeat}.csv.gz
+  report_output: results/dataset_2b/pilot/report_w{warmup}_t{timed}.csv
+  decision_output: results/dataset_2b/pilot/decision_w{warmup}_t{timed}.csv
+
+main:
+  seeds: [0]
+  launches: 2
+  model_file: s{subject}_{decoder}_w{window_s}_seed{seed}.pkl   # inside models.output_dir
+  manifest: results/dataset_2b/models_seed{seed}.csv
+  refit_check: results/dataset_2b/refit_check_seed{seed}.csv
+  output: results/dataset_2b/latency_seed{seed}_launch{launch}.csv
+  raw_output: results/dataset_2b/latency_raw_seed{seed}_launch{launch}.csv.gz
+
+h3:                             # descriptive replication on 2b
+  reference_decoder: tangent_space
+  deep_decoders: [eegnet, shallow]
+  ratio_statistic: p50_ms
+  min_ratio: 10
+  tail_statistic: p99_ms
+  step_ms: 100
+  dominance_factor: 10
+  spread_statistics: [p50_ms, p99_ms]
+  outputs:
+    h3a: results/dataset_2b/h3a_seed{seed}.csv
+    h3b: results/dataset_2b/h3b_seed{seed}.csv
+    verdict: results/dataset_2b/h3_verdict_seed{seed}.csv
+    spread: results/dataset_2b/launch_spread_seed{seed}.csv
+    window_summary: results/dataset_2b/latency_window_summary_seed{seed}.csv
+
+figures:                        # Fig. 5; same 8-30 Hz filter at 250 Hz as 2a
+  filter_delay: results/sanity_2a/filter_delay.csv
+  width_in: 7.16
+  height_in: 2.8
+  formats: [pdf, png]
+  fig2: figures/dataset_2b/fig5_latency_2b

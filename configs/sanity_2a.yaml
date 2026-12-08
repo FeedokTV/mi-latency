@@ -1,0 +1,80 @@
+# Sanity checks on BCI IV 2a: data loading, event timing, filter delay, ERD.
+# uv run python -m mi_latency.scripts.<script> --config configs/sanity_2a.yaml --seed 0 (dataset_facts, filter_delay, plot_erd, ...)
+dataset:
+  name: BNCI2014_001           # MOABB class name (BCI IV 2a)
+  subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  train_sessions: ["0train"]   # session "T"
+  # Test sessions: never used for fitting, scaling, filter or window choices, hyperparameters or early stopping.
+  test_sessions: ["1test"]     # session "E"
+  data_dir: data               # relative to the repository root
+  cue_s: 2.0                   # cue onset after the MOABB event (= trial start), desc_2a.pdf
+  imagery_end_s: 6.0           # imagery ends (desc_2a.pdf)
+
+event_timing_check:            # are MOABB events trial starts or cues?
+  sessions: ["0train"]
+  band_hz: [1, 20]
+  tmin_s: -1.0                  # epoch relative to the MOABB event
+  tmax_s: 5.0
+  baseline_s: [-1.0, -0.2]      # before the warning tone at 0 s
+  windows_s:                    # expected response windows under each hypothesis
+    tone_if_trial_start: [0.0, 0.5]
+    cue_offset_if_cue: [1.25, 1.75]
+    cue_if_trial_start: [2.0, 2.5]
+    cue_offset_if_trial_start: [3.25, 3.75]
+  output: results/sanity_2a/event_timing.csv
+
+preprocessing:                  # causal band-pass on each continuous run before epoching
+  band_hz: [8, 30]
+  filter_order: 4               # scipy butter N -> band-pass of order 8
+
+filter_delay:
+  freq_step_hz: 1
+  output: results/sanity_2a/filter_delay.csv
+
+erd:
+  subjects: [1, 2]
+  sessions: ["0train"]
+  classes: [left_hand, right_hand]
+  channels: [C3, C4]
+  band_hz: [8, 12]              # mu
+  tmin_s: 0.0                   # epoch relative to the MOABB event (trial start)
+  tmax_s: 7.0
+  reference_s: &post_tone [1.0, 1.9]    # primary ERD reference
+  pre_tone_reference:                   # second display reference
+    reference_s: &pre_tone [-1.0, -0.2]
+    tmin_s: -1.0
+    figure: figures/sanity_2a/erd_mu_c3_c4_pretone.png
+  smoothing_s: 0.25             # centered moving average, display only
+  summary_window_s: [2.5, 4.5]  # cue + 0.5 s to cue + 2.5 s
+  figure: figures/sanity_2a/erd_mu_c3_c4.png
+  output: results/sanity_2a/erd.csv
+
+erd_lateralization:             # C3 - C4 ERD% difference with bootstrap intervals; other settings from `erd`
+  subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  bands_hz:
+    mu: [8, 12]
+    decoding: [8, 30]
+  references_s:
+    post_tone: *post_tone
+    pre_tone: *pre_tone
+  tmin_s: -1.0
+  n_resamples: 2000
+  ci_percent: 95
+  output: results/sanity_2a/erd_lateralization.csv
+
+erd_map:                        # ERD over narrow bands; other settings from `erd`
+  freq_range_hz: [6, 30]
+  band_width_hz: 2
+  figure: figures/sanity_2a/erd_map_c3_c4.png
+  output: results/sanity_2a/erd_map.csv
+
+erd_reference_check:            # total vs induced ERD% and evoked power share per candidate reference
+  tmin_s: -1.0
+  references_s:
+    pre_tone: *pre_tone
+    early_post_tone: [0.5, 1.5]
+    post_tone: *post_tone
+  output: results/sanity_2a/erd_reference_check.csv
+
+dataset_facts:
+  output: results/sanity_2a/dataset_facts.csv

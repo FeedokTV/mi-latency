@@ -1,0 +1,118 @@
+# Deep offline run on BCI IV 2a (EEGNet, ShallowConvNet): train on session T, test on session E, one call per seed.
+# uv run python -m mi_latency.scripts.run_offline --config configs/deep_2a.yaml --seed 0
+dataset:
+  name: BNCI2014_001           # MOABB class name (BCI IV 2a)
+  subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  train_sessions: ["0train"]   # session "T"
+  test_sessions: ["1test"]     # session "E"
+  data_dir: data               # relative to the repository root
+  cue_s: 2.0                   # cue onset after the MOABB event (= trial start), desc_2a.pdf
+  imagery_end_s: 6.0           # imagery ends (desc_2a.pdf)
+
+preprocessing:
+  band_hz: [8, 30]
+  filter_order: 4               # scipy butter N -> band-pass of order 8
+
+windows:
+  offset_s: 0.5
+  lengths_s: [0.5, 1.0, 1.5, 2.0, 3.0]
+  standard_s: 2.0
+
+artifacts:
+  annotation: bnci_artifact
+
+pilot:                          # session-T training curves and timing; nothing is predicted
+  sessions: ["0train"]
+  subjects: [1]
+  windows_s: [0.5, 3.0]
+  history_output: results/deep_2a/lr1e-3/pilot_history.csv   # one row per subject x decoder x window x epoch
+  summary_output: results/deep_2a/lr1e-3/pilot_summary.csv   # one row per subject x decoder x window
+
+learning_curve:                 # diagnostic: train on runs 1..k of session T, test on its last run
+  sessions: ["0train"]
+  seeds: [0]
+  windows_s: [0.5, 2.0]
+  n_train_runs: [1, 2, 3, 4, 5]
+  classical_config: configs/classical_2a.yaml
+  deep_overrides:               # applied to every deep decoder
+    validation_runs: 0
+    patience: null
+    drop_last: false
+    recompute_bn: true
+  output: results/deep_2a/lr1e-3/learning_curve_T_seed{seed}.csv
+
+offline:                        # per-subject value for the statistics: mean over these seeds
+  seeds: [0, 1, 2]
+  output: results/deep_2a/lr1e-3/offline_deep_seed{seed}.csv
+  predictions: results/deep_2a/lr1e-3/predictions_deep_seed{seed}.csv
+
+checkpoint_report:              # descriptive; thresholds chosen after the primary results were seen
+  early_epochs: [3, 10]         # a kept epoch <= each value counts as early
+  collapse_share: 0.9           # >= this share of test predictions in one class counts as collapsed
+  runs_output: results/deep_2a/lr1e-3/checkpoint_runs.csv
+  summary_output: results/deep_2a/lr1e-3/checkpoint_summary.csv
+
+figures:                        # Fig. 1 window curves; Fig. 1b adds the post-hoc fixed-epoch run
+  fixed_epochs_results: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/offline_deep_fixed_epochs_seed{seed}.csv   # seeds as in `offline`
+  bootstrap_resamples: 10000
+  bootstrap_level: 0.95
+  width_in: 7.16                # IEEE double column
+  height_in: 2.6
+  formats: [pdf, png]
+  fig1: figures/deep_2a/lr1e-3/fig1_window_curves
+  fig1b: figures/deep_2a/lr1e-3/fig1b_window_curves_fixed_epochs_post_hoc
+  summary_output: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/figure_summary.csv
+
+eog_regression:                 # deep EOG-regression sensitivity run
+  seeds: [0]
+  calibration_files:            # training sessions only
+    0train: "A{subject:02d}T.mat"
+  bipolar_eog:                  # name -> [anode, cathode]
+    EOG1-EOG2: [EOG1, EOG2]
+    EOG3-EOG2: [EOG3, EOG2]
+  output: results/deep_2a/lr1e-3/offline_deep_eogreg_seed{seed}.csv
+  predictions: results/deep_2a/lr1e-3/predictions_deep_eogreg_seed{seed}.csv
+  check_output: results/deep_2a/lr1e-3/eog_regression_check.csv
+
+evaluation:
+  chance_alpha: 0.05
+
+statistics:                     # subject as the unit; run by run_stats
+  alpha: 0.05
+  comparison_metric: kappa
+  bootstrap_resamples: 10000
+  bootstrap_level: 0.95
+  permutation_resamples: 10000  # Page's test when a subject has tied values
+  equivalence_margin: 0.05      # H2: within 5 percentage points
+  h2_pair: [eegnet, tangent_space]   # difference first - second
+  h2_metric: accuracy
+  h2_max_window_s: 1.0
+  h4_metric: itr_bits_per_min
+  classical_results: results/classical_2a/offline_classical.csv
+  output_dir: results/deep_2a/lr1e-3/stats
+
+# Braindecode 1.8.1 architectures with constructor defaults unless listed. Fixed before the test sessions were read.
+decoders:
+  eegnet:                       # Lawhern et al. 2018, within-subject setting
+    model_params:
+      drop_prob: 0.5
+    optimizer: Adam
+    optimizer_params: {lr: 1.0e-3}  # Adam default; explicit because skorch otherwise passes lr=0.01
+    lr_scheduler: null
+    batch_size: 64
+    max_epochs: 500
+    patience: null              # no early stop: keep the lowest-validation-loss weights
+    validation_runs: 1          # last runs of the training session
+    input_scale: 1.0e+6         # V -> µV
+    n_threads: 8
+  shallow:                      # Braindecode 2a trialwise example (ShallowFBCSPNet)
+    model_params: {}
+    optimizer: AdamW
+    optimizer_params: {lr: 6.25e-4, weight_decay: 0.0}
+    lr_scheduler: cosine        # CosineAnnealingLR over max_epochs - 1 steps
+    batch_size: 64
+    max_epochs: 100
+    patience: 10                # early stopping on validation loss, best weights restored
+    validation_runs: 1
+    input_scale: 1.0e+6
+    n_threads: 8

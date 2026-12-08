@@ -1,0 +1,287 @@
+# Paper numbers, tables and merged figures, all read from results/.
+# uv run python -m mi_latency.scripts.<paper_numbers | supplement_numbers | make_figures> --config configs/paper.yaml --seed 0
+datasets:
+  bci_iv_2a:
+    label: "BCI IV 2a"
+    macro: A
+    dataset_facts: results/sanity_2a/dataset_facts.csv
+    figure_summary: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/figure_summary.csv  # primary kappa / ITR means with bootstrap intervals
+    classical_results: results/classical_2a/offline_classical.csv
+    deep_results: results/deep_2a/lr1e-3/offline_deep_seed{seed}.csv
+    deep_seeds: [0, 1, 2]
+    stats_dir: results/deep_2a/lr1e-3/stats
+    latency_window_summary: results/latency_2a/latency_window_summary_seed{seed}.csv
+    h3a: results/latency_2a/h3a_seed{seed}.csv
+    h3b: results/latency_2a/h3b_seed{seed}.csv
+    latency_cells: results/latency_2a/latency_seed{seed}_launch{launch}.csv
+    latency_launches: [1, 2]
+    h3_verdict: results/latency_2a/h3_verdict_seed{seed}.csv
+    launch_spread: results/latency_2a/launch_spread_seed{seed}.csv
+    fast_equivalence: results/replay_2a/fast_equivalence_seed{seed}.csv
+    budget: results/replay_2a/budget_seed{seed}.csv
+    budget_rule: results/replay_2a/budget_rule_seed{seed}.csv
+    inference_consistency: results/replay_2a/inference_consistency_summary_seed{seed}.csv
+    realtime_stages: results/replay_2a/stages_seed{seed}_night{night}.csv
+    realtime_stages_raw: results/replay_2a/stages_raw_seed{seed}_night{night}.csv.gz
+    realtime_nights: [1, 2, 3]
+    realtime_config: configs/replay_2a.yaml
+    pseudo_online: results/replay_2a/pseudo_online_accuracy_seed{seed}.csv
+    window_offset: {config: configs/classical_2a.yaml, key: windows.offset_s}  # window start after the cue
+    checkpoint_summary: results/deep_2a/lr1e-3/checkpoint_summary.csv
+    eog_check: results/classical_2a/eog_check.csv
+    eog_permutation_null: results/classical_2a/eog_check_permutation_null.csv
+    eog_alpha_config: configs/classical_2a.yaml
+    eog_regression: results/classical_2a/eog_regression_check.csv
+  bci_iv_2b:
+    label: "BCI IV 2b"
+    macro: B
+    dataset_facts: results/dataset_2b/dataset_facts.csv
+    figure_summary: results/dataset_2b/figure_summary.csv
+    classical_results: results/dataset_2b/offline_classical.csv
+    deep_results: results/dataset_2b/offline_deep_seed{seed}.csv
+    deep_seeds: [0, 1, 2]
+    stats_dir: results/dataset_2b/stats
+    latency_window_summary: results/dataset_2b/latency_window_summary_seed{seed}.csv
+    h3a: results/dataset_2b/h3a_seed{seed}.csv
+    h3b: results/dataset_2b/h3b_seed{seed}.csv
+    latency_cells: results/dataset_2b/latency_seed{seed}_launch{launch}.csv
+    latency_launches: [1, 2]
+    h3_verdict: results/dataset_2b/h3_verdict_seed{seed}.csv
+    launch_spread: results/dataset_2b/launch_spread_seed{seed}.csv
+    fast_equivalence: results/dataset_2b/fast_equivalence_seed{seed}.csv
+    pseudo_online: results/dataset_2b/pseudo_online_accuracy_seed{seed}.csv
+    window_offset: {config: configs/classical_2b.yaml, key: windows.offset_s}
+    checkpoint_summary: results/dataset_2b/checkpoint_summary.csv
+    eog_check: results/dataset_2b/eog_check.csv
+    eog_permutation_null: results/dataset_2b/eog_check_permutation_null.csv
+    eog_alpha_config: configs/classical_2b.yaml
+
+protocol:                                     # text constants read from protocol configs; key = dotted path
+  winMin: {config: configs/classical_2a.yaml, key: windows.lengths_s, reduce: min}
+  winMax: {config: configs/classical_2a.yaml, key: windows.lengths_s, reduce: max}
+  winOne: {config: configs/classical_2a.yaml, key: windows.lengths_s, index: 1}
+  winOneHalf: {config: configs/classical_2a.yaml, key: windows.lengths_s, index: 2}
+  winTwo: {config: configs/classical_2a.yaml, key: windows.lengths_s, index: 3}
+  hFourInteriorMin: {config: configs/paper.yaml, key: statistics.h4_interior_windows_s, reduce: min}
+  hFourInteriorMax: {config: configs/paper.yaml, key: statistics.h4_interior_windows_s, reduce: max}
+  hTwoMaxWindow: {config: configs/deep_2a.yaml, key: statistics.h2_max_window_s}
+  hTwoMarginPoints: {config: configs/deep_2a.yaml, key: statistics.equivalence_margin, scale: 100}
+  hThreeAMinRatio: {config: configs/latency_2a.yaml, key: h3.min_ratio}
+  cueA: {config: configs/classical_2a.yaml, key: dataset.cue_s}
+  cueB: {config: configs/classical_2b.yaml, key: dataset.cue_s}
+  imageryEndA: {config: configs/classical_2a.yaml, key: dataset.imagery_end_s}
+  imageryEndB: {config: configs/classical_2b.yaml, key: dataset.imagery_end_s}
+  bandLow: {config: configs/classical_2a.yaml, key: preprocessing.band_hz, index: 0}
+  bandHigh: {config: configs/classical_2a.yaml, key: preprocessing.band_hz, index: 1}
+  eogSlowLow: {config: configs/classical_2a.yaml, key: eog_check.sources.eog_low.band_hz, index: 0}
+  eogSlowHigh: {config: configs/classical_2a.yaml, key: eog_check.sources.eog_low.band_hz, index: 1}
+  stepMs: {config: configs/replay_2a.yaml, key: replay.step_ms}
+  hThreeBFactor: {config: configs/latency_2a.yaml, key: h3.dominance_factor}
+  filterOrder: {config: configs/classical_2a.yaml, key: preprocessing.filter_order}  # scipy butter N (band-pass of order 2N)
+  winOffset: {config: configs/classical_2a.yaml, key: windows.offset_s}
+  cspComponentsA: {config: configs/classical_2a.yaml, key: decoders.csp_lda.n_components}
+  cspComponentsB: {config: configs/classical_2b.yaml, key: decoders.csp_lda.n_components}
+  lrC: {config: configs/classical_2a.yaml, key: decoders.tangent_space.lr_C}
+  eegnetDropout: {config: configs/deep_2a.yaml, key: decoders.eegnet.model_params.drop_prob}
+  eegnetLr: {config: configs/deep_2a.yaml, key: decoders.eegnet.optimizer_params.lr}
+  eegnetEpochs: {config: configs/deep_2a.yaml, key: decoders.eegnet.max_epochs}
+  shallowLr: {config: configs/deep_2a.yaml, key: decoders.shallow.optimizer_params.lr}
+  shallowEpochs: {config: configs/deep_2a.yaml, key: decoders.shallow.max_epochs}
+  shallowPatience: {config: configs/deep_2a.yaml, key: decoders.shallow.patience}
+  batchSize: {config: configs/deep_2a.yaml, key: decoders.eegnet.batch_size}
+  nSeeds: {config: configs/deep_2a.yaml, key: offline.seeds, reduce: count}
+  trainThreads: {config: configs/deep_2a.yaml, key: decoders.eegnet.n_threads}
+  chanceAlpha: {config: configs/classical_2a.yaml, key: evaluation.chance_alpha}
+  statsAlpha: {config: configs/deep_2a.yaml, key: statistics.alpha}
+  bootstrapResamples: {config: configs/deep_2a.yaml, key: statistics.bootstrap_resamples}
+  bootstrapLevel: {config: configs/deep_2a.yaml, key: statistics.bootstrap_level, scale: 100}  # percent
+  permutationResamples: {config: configs/deep_2a.yaml, key: statistics.permutation_resamples}
+  eogPermutations: {config: configs/classical_2a.yaml, key: loro_permutation_null.n_permutations}
+  warmupCalls: {config: configs/latency_2a.yaml, key: timing.warmup_calls}
+  timedCalls: {config: configs/latency_2a.yaml, key: timing.timed_calls}
+  nLaunches: {config: configs/latency_2a.yaml, key: main.launches}
+  multiThreads: {config: configs/latency_2a.yaml, key: timing.thread_settings.multi.n_threads}
+  equivalenceAtol: {config: configs/replay_2a.yaml, key: fast_mode.equivalence.atol}  # volts
+  filterAllowanceMs: {config: configs/replay_2a.yaml, key: budget.filter_delay_allowance_ms}
+  strictBandMin: {config: configs/replay_2a.yaml, key: budget.reference_bands_ms.strict, index: 0}  # ms
+  strictBandMax: {config: configs/replay_2a.yaml, key: budget.reference_bands_ms.strict, index: 1}
+  lenientBandMin: {config: configs/replay_2a.yaml, key: budget.reference_bands_ms.lenient, index: 0, scale: 0.001}  # s
+  lenientBandMax: {config: configs/replay_2a.yaml, key: budget.reference_bands_ms.lenient, index: 1, scale: 0.001}
+  ckptEarlyEpoch: {config: configs/paper.yaml, key: checkpoints.early_epoch}
+  collapseSharePct: {config: configs/deep_2a.yaml, key: checkpoint_report.collapse_share, scale: 100}  # percent
+  poBinS: {config: configs/replay_2a.yaml, key: scoring.time_bin_s}
+
+sysinfo_sources:                              # each macro must find a single value over its source files
+  timing:
+    - results/latency_2a/latency_seed{seed}_launch1.csv
+    - results/latency_2a/latency_seed{seed}_launch2.csv
+    - results/dataset_2b/latency_seed{seed}_launch1.csv
+    - results/dataset_2b/latency_seed{seed}_launch2.csv
+  software:
+    - results/deep_2a/lr1e-3/offline_deep_seed{seed}.csv
+    - results/dataset_2b/offline_deep_seed{seed}.csv
+    - results/latency_2a/latency_seed{seed}_launch1.csv
+    - results/replay_2a/stages_seed{seed}_night1.csv
+    - results/replay_2a/stages_seed{seed}_night2.csv
+    - results/replay_2a/stages_seed{seed}_night3.csv
+sysinfo:
+  cpuModel: {source: timing, column: cpu_model}
+  cpuPhysicalCores: {source: timing, column: cpu_physical_cores}
+  cpuLogicalCores: {source: timing, column: cpu_logical_cores}
+  ramGib: {source: timing, column: ram_total_gib, decimals: 0}
+  osVersion: {source: timing, column: os}
+  timerImplementation: {source: timing, column: timer_implementation}
+  powerPlan: {source: timing, column: power_plan}
+  powerMode: {source: timing, column: power_mode_ac}
+  pythonVersion: {source: software, column: python}
+  torchVersion: {source: software, column: pkg_torch}
+  braindecodeVersion: {source: software, column: pkg_braindecode}
+  skorchVersion: {source: software, column: pkg_skorch}
+  mneVersion: {source: software, column: pkg_mne}
+  moabbVersion: {source: software, column: pkg_moabb}
+  pyriemannVersion: {source: software, column: pkg_pyriemann}
+  sklearnVersion: {source: software, column: pkg_scikit-learn}
+  scipyVersion: {source: software, column: pkg_scipy}
+  pylslVersion: {source: software, column: pkg_pylsl}
+
+decoders:
+  tangent_space: {macro: TS, label: "Tangent space + LR"}
+  csp_lda: {macro: CSP, label: "CSP + LDA"}
+  eegnet: {macro: EEGNet, label: "EEGNet"}
+  shallow: {macro: Shallow, label: "ShallowConvNet"}
+
+windows:
+  - {s: 0.5, macro: Half}
+  - {s: 1.0, macro: One}
+  - {s: 1.5, macro: OneHalf}
+  - {s: 2.0, macro: Two}
+  - {s: 3.0, macro: Three}
+
+metrics:
+  kappa: {macro: kappa, decimals: 3}
+  itr_bits_per_min: {macro: itr, decimals: 1}
+procedure: primary                                # the primary procedure label in the figure summaries
+
+statistics:
+  p_decimals: 3                               # p below 10^-3 prints as "<0.001"
+  comparison_metric: kappa
+  h2_pair: [tangent_space, csp_lda]           # H2 part 1: first >= second at every window
+  h4_interior_windows_s: [1.0, 1.5, 2.0]
+  diff_decimals: 3
+  accuracy_points: 100                        # H2 differences also in percentage points
+  floor_decimals: 4                           # exact Wilcoxon floor 2 / 2^n
+
+latency:
+  path: decide
+  thread_settings:
+    single: {macro: ""}                       # primary setting, unmarked
+    multi: {macro: Multi}
+  primary_thread_setting: single
+  center: median_p50_ms
+  tail: max_p99_ms
+  decimals: 2
+  ratio_decimals: 2
+  spread_pct_decimals: 0                      # launch-to-launch spread (max - min) / min, percent
+  pct: 100
+  step_ms: 100
+
+budget:
+  ms_decimals: 0
+  tail_decimals: 1
+  ratio_decimals: 2
+
+eog:
+  sources: {eog_decoding_band: Band, eog_low: Low}
+  alpha_key: evaluation.chance_alpha
+  regression_band: decoding
+  accuracy_decimals: 2
+  corr_decimals: 2
+
+pseudo_online:
+  accuracy_decimals: 2
+  time_decimals: 1
+itr_from_cue:
+  metric: itr_bits_per_min
+  decimals: 1
+checkpoints:
+  decoders: [eegnet, shallow]
+  early_epoch: 10                             # kept epoch at or before this counts as early
+  accuracy_decimals: 2
+
+tables:
+  kappa:
+    windows_s: [0.5, 2.0]
+    range_window_s: 2.0
+    output: results/paper/table_kappa.tex
+  latency:
+    windows_s: [0.5, 3.0]
+    output: results/paper/table_latency.tex
+  hypotheses:
+    output: results/paper/table_hypotheses.tex
+
+outputs:
+  numbers_tex: results/paper/numbers.tex
+  numbers_csv: results/paper/numbers.csv
+
+figures:
+  filter_delay: results/sanity_2a/filter_delay.csv
+  width_in: 7.16
+  height_in_a: 4.8
+  height_in_b: 2.8
+  formats: [pdf, png]
+  figS_pseudo_online: figures/paper/figS_pseudo_online
+  height_in_s: 3.6
+  figA: figures/paper/figA_window_curves
+  figB: figures/paper/figB_latency
+
+supplement:
+  numbers_tex: results/paper/supplement_numbers.tex
+  per_subject:
+    output: results/paper/table_s_subjects_{dataset}.tex
+  artifact_free:
+    output: results/paper/table_s_artifact_free.tex
+  refit:
+    bci_iv_2a: results/latency_2a/refit_check_seed{seed}.csv
+    bci_iv_2b: results/dataset_2b/refit_check_seed{seed}.csv
+  refit_dirty_words: {"true": "set", "false": "not set"}
+  procedure_table:
+    figure_summary: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/figure_summary.csv
+    bug_deep_results: results/deep_2a/offline_deep_seed{seed}.csv  # run with skorch's default lr 0.01
+    deep_seeds: [0, 1, 2]
+    deep_decoders: [eegnet, shallow]
+    bug_decoders: [eegnet]
+    reference_decoders: [tangent_space, csp_lda]
+    labels:
+      procedures: {reported: "primary", post_hoc: "fixed epochs (post hoc)"}
+      rows: {"primary": "primary", "fixed epochs (post hoc)": "fixed epochs", bug: "library default lr (0.01)"}
+    wilcoxon:
+      Reported: results/deep_2a/lr1e-3/stats/wilcoxon.csv
+      Dnineteen: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/stats_fixed_epochs/wilcoxon.csv
+      LrBug: results/deep_2a/stats/wilcoxon.csv
+    pair: [eegnet, tangent_space]
+    output: results/paper/table_s_procedures.tex
+  nights:
+    stages: results/replay_2a/stages_seed{seed}_night{night}.csv
+    nights: [1, 2, 3]
+    config: configs/replay_2a.yaml
+    rows_key: realtime.rows_from_night
+    ac_columns: [consumer_on_ac_power, outlet_on_ac_power, actuator_on_ac_power]
+    perf_column: consumer_cpu_perf_pinned_pct
+    perf_decimals: 0
+    output: results/paper/table_s_nights.tex
+  call_pacing:
+    results: results/replay_2a/call_pacing_seed{seed}.csv
+    conditions: [back_to_back, sleep, spin]
+    column: p50_ms
+    decimals: 2
+    output: results/paper/table_s_call_pacing.tex
+  eog_regression:
+    classical_main: results/classical_2a/offline_classical.csv
+    classical_corrected: results/classical_2a/offline_classical_eogreg.csv
+    deep_main: results/deep_2a/lr1e-3/offline_deep_seed{seed}.csv
+    deep_corrected: results/deep_2a/lr1e-3/offline_deep_eogreg_seed{seed}.csv
+    seed: 0                                   # seed compared between the main and corrected runs
+    deep_seeds_pattern: results/deep_2a/lr1e-3/offline_deep_seed{seed}.csv
+    deep_seeds: [0, 1, 2]
+    labels: {difference: '$\Delta$', spread: 'SD'}
+    output: results/paper/table_s_eog_regression.tex

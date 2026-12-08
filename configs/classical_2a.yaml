@@ -1,0 +1,87 @@
+# Classical offline run on BCI IV 2a (CSP+LDA, tangent space): train on session T, test on session E.
+# uv run python -m mi_latency.scripts.run_offline --config configs/classical_2a.yaml --seed 0
+dataset:
+  name: BNCI2014_001           # MOABB class name (BCI IV 2a)
+  subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  train_sessions: ["0train"]   # session "T"
+  test_sessions: ["1test"]     # session "E"
+  data_dir: data               # relative to the repository root
+  cue_s: 2.0                   # cue onset after the MOABB event (= trial start), desc_2a.pdf
+  imagery_end_s: 6.0           # imagery ends (desc_2a.pdf)
+
+preprocessing:                  # causal band-pass on each continuous run, EEG channels only
+  band_hz: [8, 30]
+  filter_order: 4               # scipy butter N -> band-pass of order 8
+
+windows:                        # [event + cue_s + offset_s, ... + length], round(length * sfreq) samples
+  offset_s: 0.5
+  lengths_s: [0.5, 1.0, 1.5, 2.0, 3.0]
+  standard_s: 2.0               # standard 2a window, for the plausibility check
+
+artifacts:                      # all trials kept; the mark selects the secondary, artifact-free score
+  annotation: bnci_artifact     # MOABB description of marked trials (artifact_handling="annotate")
+
+offline:
+  output: results/classical_2a/offline_classical.csv     # one row per subject x decoder x window
+  predictions: results/classical_2a/predictions.csv      # one row per test trial
+
+eog_check:                      # decoding from the eye channels alone, leave-one-run-out on session T
+  sessions: ["0train"]
+  sources:                      # name -> channel type and causal band-pass
+    eeg: {ch_type: eeg, band_hz: [8, 30]}
+    eog_decoding_band: {ch_type: eog, band_hz: [8, 30]}
+    eog_low: {ch_type: eog, band_hz: [0.5, 8]}
+  decoder_overrides:            # CSP cannot have more components than the 3 EOG channels
+    eog:
+      csp_lda: {n_components: 3}
+  output: results/classical_2a/eog_check.csv
+
+eog_regression:                 # EOG regression sensitivity run; coefficients from the session-T calibration run
+  calibration_files:            # session -> file name; training sessions only
+    0train: "A{subject:02d}T.mat"
+  bipolar_eog:                  # name -> [anode, cathode]
+    EOG1-EOG2: [EOG1, EOG2]
+    EOG3-EOG2: [EOG3, EOG2]
+  output: results/classical_2a/offline_classical_eogreg.csv
+  predictions: results/classical_2a/predictions_eogreg.csv
+  check_output: results/classical_2a/eog_regression_check.csv
+
+eog_diagnostics:
+  sessions: ["0train"]
+  direction:                    # signed mean amplitude of the bipolar EOG in the decision windows
+    band_hz: [0.5, 8]
+    derivations:                # name -> [anode, cathode]
+      EOG1-EOG2: [EOG1, EOG2]
+      EOG3-EOG2: [EOG3, EOG2]
+      EOG1-EOG3: [EOG1, EOG3]
+    output: results/classical_2a/eog_direction.csv
+  time_resolved:
+    length_s: 0.5
+    first_start_s: 0.0          # after the MOABB event
+    last_start_s: 5.5
+    step_s: 0.25
+    pre_cue_s: [0.5, 2.0]       # null check: windows after the tone response and before the cue
+    covariance_sources: [eeg, eog_decoding_band, eog_low]
+    output: results/classical_2a/eog_time_resolved.csv
+
+loro_permutation_null:          # labels shuffled within each run; p = (1 + #{null >= observed}) / (1 + n)
+  sources: [eog_decoding_band, eog_low]
+  n_permutations: 200
+  null_quantile: 0.95
+  observed: results/classical_2a/eog_check.csv        # recomputed accuracies must equal these
+  output: results/classical_2a/eog_check_permutation_null.csv
+
+evaluation:
+  chance_alpha: 0.05            # binomial chance threshold (Combrisson & Jerbi 2015)
+
+decoders:                       # fixed before the test sessions were read; never tuned on them
+  csp_lda:
+    n_components: 8
+    reg: null
+    lda_solver: lsqr
+    lda_shrinkage: auto         # Ledoit-Wolf
+  tangent_space:
+    cov_estimator: oas
+    metric: riemann
+    lr_C: 1.0
+    lr_max_iter: 1000

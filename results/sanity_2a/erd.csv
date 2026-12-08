@@ -1,0 +1,17 @@
+reference,reference_start_s,reference_end_s,subject,channel,class,erd_percent,n_trials,group_delay_ms,seed,config,git_commit,git_dirty
+post_tone,1.0,1.9,1,C3,left_hand,-7.285645124696414,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+post_tone,1.0,1.9,1,C4,left_hand,-7.967004703469553,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+post_tone,1.0,1.9,1,C3,right_hand,-23.183325363796975,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+post_tone,1.0,1.9,1,C4,right_hand,-16.379577967921122,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+post_tone,1.0,1.9,2,C3,left_hand,21.706745893094883,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+post_tone,1.0,1.9,2,C4,left_hand,10.7585167890149,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+post_tone,1.0,1.9,2,C3,right_hand,-1.2124571914765447,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+post_tone,1.0,1.9,2,C4,right_hand,-3.417614652954941,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+pre_tone,-1.0,-0.2,1,C3,left_hand,-34.33087321537201,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+pre_tone,-1.0,-0.2,1,C4,left_hand,-33.18874039095824,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+pre_tone,-1.0,-0.2,1,C3,right_hand,-36.194416652229044,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+pre_tone,-1.0,-0.2,1,C4,right_hand,-38.65105776567155,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+pre_tone,-1.0,-0.2,2,C3,left_hand,-44.606109466576,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+pre_tone,-1.0,-0.2,2,C4,left_hand,-35.90366685338801,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+pre_tone,-1.0,-0.2,2,C3,right_hand,-64.28739646675574,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False
+pre_tone,-1.0,-0.2,2,C4,right_hand,-58.35172796263386,72,204.60517111577246,0,configs/phase0.yaml,ccea0e082cb1903ba79667441289ea90edc57de7,False

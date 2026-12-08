@@ -1,0 +1,125 @@
+# Pseudo-online replay of BCI IV 2a session E: fast mode (equivalence, pseudo-online accuracy) and real-time mode (LSL).
+# uv run python -m mi_latency.scripts.run_replay --config configs/replay_2a.yaml --seed 0 [--fast | --pilot | --realtime --night N]
+
+models:                         # nothing is fitted: the latency-benchmark model files, checked by SHA-256
+  latency_config: configs/latency_2a.yaml
+  seed: 0
+
+replay:
+  step_ms: 100                  # one decision every 25 samples at 250 Hz
+  chunk_samples: 1              # outlet push size
+  channel_format: double64      # LSL value format, as the recording is read
+  eeg_stream: {name: mi-latency-eeg, type: EEG, source_id: mi-latency-replay-eeg}
+  command_stream: {name: mi-latency-command, type: Markers, source_id: mi-latency-replay-command}
+  commands:                     # class -> arm command
+    left_hand: arm_left
+    right_hand: arm_right
+    feet: arm_down
+    tongue: arm_up
+
+fast_mode:
+  sessions: ["1test"]
+  runs: all
+  equivalence:                  # replay window and label must equal the offline ones; a difference stops the run
+    atol: 1.0e-12               # volts
+    rtol: 0.0
+  output: results/replay_2a/fast_equivalence_seed{seed}.csv
+  decisions_output: results/replay_2a/fast_decisions_seed{seed}.csv.gz
+  accuracy_output: results/replay_2a/pseudo_online_accuracy_seed{seed}.csv
+
+scoring:                        # ticks whose window ends in [cue, imagery end], against the trial's label
+  time_bin_s: 0.1
+  competition_kappa: true       # maximum kappa over the time course, labelled optimistic
+
+realtime:
+  runs: [0]                     # first session-E run
+  nights:                       # subjects per real-time launch
+    1: [1, 2, 3, 4, 5]
+    2: [5, 6, 7, 8, 9]
+    3: [5, 8, 9]
+  # Subjects re-run in a later night; the later run supersedes the earlier cells.
+  rows_from_night: {1: 1, 2: 1, 3: 1, 4: 1, 5: 3, 6: 2, 7: 2, 8: 3, 9: 3}
+  consumer: {n_threads: 1, pinned_cpu: 2}   # = the latency benchmark's primary thread setting
+  producer_cpu: 6               # outlet and actuator stub: a different physical core from the consumer
+  require_ac_power: true
+  pull_timeout_s: 1.0
+  buffer_s: 4.0                 # ring-buffer capacity (>= the longest window)
+  output: results/replay_2a/stages_seed{seed}_night{night}.csv
+  raw_output: results/replay_2a/stages_raw_seed{seed}_night{night}.csv.gz
+  record_processor_performance: true
+  outlet:
+    lead_s: 2.0                 # t0 = local_clock() + lead_s; chunk k is due at t0 + k * chunk / sfreq
+    spin_margin_ms: 1.0         # sleep until deadline - margin, then spin
+    handshake_timeout_s: 30
+    index_channel: true         # extra channel with the sample index, to detect drops and reordering
+    max_buffered_s: 360
+  inlet_max_buflen_s: 360
+  resolve_timeout_s: 60
+  command_timeout_s: 90
+  end_command: end              # last command; the stub stops on it
+  poll_interval_s: 0.5
+  join_margin_s: 120            # added to the run's nominal duration before the processes are terminated
+  pacing_percentiles: [50, 99]
+  tmp_dir: results/replay_2a/tmp   # per-process logs, merged and removed after the run
+
+# pylsl.local_clock() in every process; delays are measured from t_nominal, the nominal time of the window's last sample.
+stages: [t_nominal, t_pushed, t_pulled, t_filtered, t_window, t_decide_start, t_decide_end, t_command_pushed,
+         t_command_received]
+stage_delays:                   # name -> [from, to], delay = to - from in ms
+  transport: [t_pushed, t_pulled]
+  filter: [t_pulled, t_filtered]
+  window_copy: [t_filtered, t_window]
+  inference: [t_decide_start, t_decide_end]
+  command_transport: [t_command_pushed, t_command_received]
+  total: [t_nominal, t_command_received]
+
+budget:                         # the window dominates if W >= sum of stage p99s + filter allowance for every subject
+  stages: [transport, filter, window_copy, inference, command_transport]
+  total_stage: total                    # reported next to the sum, not part of it
+  filter_delay: results/sanity_2a/filter_delay.csv
+  filter_delay_allowance_ms: 125        # group delay at the 8 Hz band edge
+  percentiles: [50, 95, 99]
+  step_wait_ms: [0, 100]                # wait for the next tick, drawn apart
+  reference_bands_ms:
+    strict: [100, 300]
+    lenient: [1500, 2000]
+  cells_output: results/replay_2a/budget_cells_seed{seed}.csv
+  output: results/replay_2a/budget_seed{seed}.csv
+  rule_output: results/replay_2a/budget_rule_seed{seed}.csv
+
+consistency:                    # replay inference stage vs the latency benchmark; descriptive
+  latency_rows: results/latency_2a/latency_seed{seed}_launch{launch}.csv
+  launches: [1, 2]
+  thread_setting: single
+  path: decide
+  output: results/replay_2a/inference_consistency_seed{seed}.csv
+  summary_output: results/replay_2a/inference_consistency_summary_seed{seed}.csv
+
+pilot:                          # session T only; requires no dropped sample and identical labels
+  sessions: ["0train"]
+  subjects: [1]
+  decoders: [csp_lda, eegnet]
+  windows_s: [0.5, 3.0]
+  replayed_runs: 1              # last run of the session
+  output: results/replay_2a/pilot/pilot_seed{seed}.csv
+  raw_output: results/replay_2a/pilot/pilot_raw_seed{seed}.csv.gz
+  manifest: results/replay_2a/pilot/pilot_models_seed{seed}.csv
+  model_dir: models/replay_2a_pilot
+  model_file: s{subject}_{decoder}_w{window_s}_seed{seed}.pkl     # inside model_dir
+
+call_pacing:                    # decide() back to back, after a sleep, or after a busy wait of one step
+  subjects: [1]
+  windows_s: [0.5, 3.0]
+  gap_ms: 100                   # = replay.step_ms
+  conditions: [back_to_back, sleep, spin]
+  warmup_calls: 50
+  timed_calls: 600
+  output: results/replay_2a/call_pacing_seed{seed}.csv
+  raw_output: results/replay_2a/call_pacing_raw_seed{seed}.csv.gz
+
+figures:                        # Fig. 3
+  width_in: 7.16
+  height_in: 3.0
+  formats: [pdf, png]
+  fig3: figures/replay_2a/fig3_delay_budget
+  fig3_decoder_stage: inference         # drawn in the decoder's colour; the other stages in greys

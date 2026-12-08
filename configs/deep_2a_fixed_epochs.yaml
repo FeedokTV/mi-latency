@@ -1,0 +1,79 @@
+# Post-hoc fixed-epoch sensitivity run: configs/deep_2a.yaml with no validation, fixed epochs, last weights kept
+# and BatchNorm recomputed. uv run python -m mi_latency.scripts.run_offline --config configs/deep_2a_fixed_epochs.yaml --seed 0
+dataset:
+  name: BNCI2014_001           # MOABB class name (BCI IV 2a)
+  subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  train_sessions: ["0train"]   # session "T"
+  test_sessions: ["1test"]     # session "E"
+  data_dir: data               # relative to the repository root
+  cue_s: 2.0                   # cue onset after the MOABB event (= trial start), desc_2a.pdf
+  imagery_end_s: 6.0           # imagery ends (desc_2a.pdf)
+
+preprocessing:
+  band_hz: [8, 30]
+  filter_order: 4               # scipy butter N -> band-pass of order 8
+
+windows:
+  offset_s: 0.5
+  lengths_s: [0.5, 1.0, 1.5, 2.0, 3.0]
+  standard_s: 2.0
+
+artifacts:
+  annotation: bnci_artifact
+
+offline:
+  seeds: [0, 1, 2]
+  output: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/offline_deep_fixed_epochs_seed{seed}.csv
+  predictions: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/predictions_deep_fixed_epochs_seed{seed}.csv
+
+checkpoint_report:
+  early_epochs: [3, 10]
+  collapse_share: 0.9
+  runs_output: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/checkpoint_runs_fixed_epochs.csv
+  summary_output: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/checkpoint_summary_fixed_epochs.csv
+
+evaluation:
+  chance_alpha: 0.05
+
+statistics:
+  alpha: 0.05
+  comparison_metric: kappa
+  bootstrap_resamples: 10000
+  bootstrap_level: 0.95
+  permutation_resamples: 10000
+  equivalence_margin: 0.05
+  h2_pair: [eegnet, tangent_space]
+  h2_metric: accuracy
+  h2_max_window_s: 1.0
+  h4_metric: itr_bits_per_min
+  classical_results: results/classical_2a/offline_classical.csv
+  output_dir: results/deep_2a/lr1e-3/fixed_epochs_exact_bn/stats_fixed_epochs
+
+decoders:
+  eegnet:
+    model_params:
+      drop_prob: 0.5
+    optimizer: Adam
+    optimizer_params: {lr: 1.0e-3}
+    lr_scheduler: null
+    batch_size: 64
+    max_epochs: 500             # fixed number of epochs
+    patience: null
+    validation_runs: 0          # all session-T trials trained on, last weights kept
+    drop_last: false            # every trial in every epoch
+    recompute_bn: true          # BatchNorm statistics recomputed on the training trials
+    input_scale: 1.0e+6
+    n_threads: 8
+  shallow:
+    model_params: {}
+    optimizer: AdamW
+    optimizer_params: {lr: 6.25e-4, weight_decay: 0.0}
+    lr_scheduler: cosine
+    batch_size: 64
+    max_epochs: 100             # fixed number of epochs
+    patience: null
+    validation_runs: 0
+    drop_last: false
+    recompute_bn: true
+    input_scale: 1.0e+6
+    n_threads: 8

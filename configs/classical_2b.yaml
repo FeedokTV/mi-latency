@@ -1,0 +1,99 @@
+# Classical offline run on BCI IV 2b (CSP+LDA, tangent space): train on 01T-03T, test on 04E-05E.
+# uv run python -m mi_latency.scripts.run_offline --config configs/classical_2b.yaml --seed 0
+dataset:
+  name: BNCI2014_004           # MOABB class name (BCI IV 2b)
+  subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  train_sessions: ["0train", "1train", "2train"]   # sessions 01T, 02T, 03T
+  test_sessions: ["3test", "4test"]                # sessions 04E, 05E
+  data_dir: data               # relative to the repository root
+  cue_s: 3.0                   # cue onset after the MOABB event (= trial start), desc_2b.pdf
+  imagery_end_s: 7.0           # end of the 4 s screening imagery; the shorter of the two trial types
+  trials_per_run:              # feedback sessions are cut into runs of 40 trials (desc_2b.pdf)
+    2train: 40
+    3test: 40
+    4test: 40
+  mat_artifacts:               # session -> [file, index of the session's struct]; MOABB exposes no 2b marks
+    0train: ["B{subject:02d}T.mat", 0]
+    1train: ["B{subject:02d}T.mat", 1]
+    2train: ["B{subject:02d}T.mat", 2]
+    3test: ["B{subject:02d}E.mat", 0]
+    4test: ["B{subject:02d}E.mat", 1]
+
+dataset_facts:
+  output: results/dataset_2b/dataset_facts.csv
+  gap_threshold_s: 15           # a trial spacing above this counts as a break between runs
+
+event_timing_check_screening:   # are MOABB events trial starts? (training sessions only)
+  sessions: ["0train", "1train"]
+  band_hz: [1, 20]
+  tmin_s: -1.0
+  tmax_s: 6.0
+  baseline_s: [-1.0, -0.2]
+  windows_s:                    # expected response windows if events are trial starts (desc_2b.pdf)
+    tone_if_trial_start: [0.0, 0.5]
+    quiet_control: [1.0, 1.5]
+    beep_if_trial_start: [2.0, 2.5]
+    cue_if_trial_start: [3.0, 3.5]
+    cue_offset_if_trial_start: [4.25, 4.75]
+  output: results/dataset_2b/event_timing_screening.csv
+event_timing_check_feedback:
+  sessions: ["2train"]
+  band_hz: [1, 20]
+  tmin_s: -1.0
+  tmax_s: 6.0
+  baseline_s: [-1.0, -0.2]
+  windows_s:
+    smiley_if_trial_start: [0.0, 0.5]
+    quiet_control: [1.0, 1.5]
+    beep_if_trial_start: [2.0, 2.5]
+    cue_if_trial_start: [3.0, 3.5]
+  output: results/dataset_2b/event_timing_feedback.csv
+
+preprocessing:                  # causal band-pass on each continuous run, EEG channels only
+  band_hz: [8, 30]
+  filter_order: 4               # scipy butter N -> band-pass of order 8
+
+windows:                        # same as 2a
+  offset_s: 0.5
+  lengths_s: [0.5, 1.0, 1.5, 2.0, 3.0]
+  standard_s: 2.0
+
+artifacts:                      # all trials kept; the mark selects the secondary, artifact-free score
+  annotation: bnci_artifact
+
+offline:
+  output: results/dataset_2b/offline_classical.csv     # one row per subject x decoder x window
+  predictions: results/dataset_2b/predictions.csv      # one row per test trial
+
+eog_check:                      # decoding from the eye channels alone, leave-one-run-out on the training runs
+  sessions: ["0train", "1train", "2train"]
+  sources:
+    eeg: {ch_type: eeg, band_hz: [8, 30]}
+    eog_decoding_band: {ch_type: eog, band_hz: [8, 30]}
+    eog_low: {ch_type: eog, band_hz: [0.5, 8]}
+  decoder_overrides:
+    eog:
+      csp_lda: {n_components: 3}
+  output: results/dataset_2b/eog_check.csv
+
+loro_permutation_null:          # labels shuffled within each run; p = (1 + #{null >= observed}) / (1 + n)
+  sources: [eog_decoding_band, eog_low]
+  n_permutations: 200
+  null_quantile: 0.95
+  observed: results/dataset_2b/eog_check.csv
+  output: results/dataset_2b/eog_check_permutation_null.csv
+
+evaluation:
+  chance_alpha: 0.05
+
+decoders:                       # the 2a settings, except CSP components
+  csp_lda:
+    n_components: 3             # all 3 bipolar channels
+    reg: null
+    lda_solver: lsqr
+    lda_shrinkage: auto         # Ledoit-Wolf
+  tangent_space:
+    cov_estimator: oas
+    metric: riemann
+    lr_C: 1.0
+    lr_max_iter: 1000
